@@ -1,0 +1,1414 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Workout Tracker</title>
+
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Chart.js CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+
+  <style>
+    /* Crisp alignment for numbers, metrics, timers, weights, and tables */
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Hide native number input spinners for clean stepper controls */
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type="number"] {
+      -moz-appearance: textfield;
+    }
+
+    /* Smooth view entrance animation */
+    @keyframes fadeSlideUp {
+      from {
+        opacity: 0;
+        transform: translateY(6px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+    .animate-view {
+      animation: fadeSlideUp 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    /* Subtle custom scrollbars for dense data tables */
+    .thin-scrollbar::-webkit-scrollbar {
+      height: 5px;
+      width: 5px;
+    }
+    .thin-scrollbar::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .thin-scrollbar::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.35);
+      border-radius: 9999px;
+    }
+
+    /* Safe area bottom padding for mobile browsers */
+    .pb-safe {
+      padding-bottom: max(1rem, env(safe-area-inset-bottom));
+    }
+  </style>
+</head>
+<body class="bg-[#F8FAFC] dark:bg-[#0F172A] text-[#0F172A] dark:text-slate-50 font-sans antialiased min-h-screen flex flex-col selection:bg-emerald-500/20 selection:text-emerald-700 dark:selection:text-emerald-300 transition-colors duration-200">
+
+  <!-- Common Exercises Autocomplete Datalist -->
+  <datalist id="exercise-suggestions">
+    <option value="Bench Press"></option>
+    <option value="Incline Dumbbell Press"></option>
+    <option value="Machine Chest Press"></option>
+    <option value="Chest Fly"></option>
+    <option value="Cable Crossover"></option>
+    <option value="Push-Ups"></option>
+    <option value="Dips"></option>
+    <option value="Barbell Row"></option>
+    <option value="Dumbbell Row"></option>
+    <option value="Pull-Ups"></option>
+    <option value="Lat Pulldown"></option>
+    <option value="Seated Cable Row"></option>
+    <option value="T-Bar Row"></option>
+    <option value="Deadlift"></option>
+    <option value="Overhead Press"></option>
+    <option value="Dumbbell Shoulder Press"></option>
+    <option value="Machine Shoulder Press"></option>
+    <option value="Lateral Raises"></option>
+    <option value="Cable Lateral Raise"></option>
+    <option value="Rear Delt Fly"></option>
+    <option value="Face Pulls"></option>
+    <option value="Back Squat"></option>
+    <option value="Front Squat"></option>
+    <option value="Goblet Squat"></option>
+    <option value="Hack Squat"></option>
+    <option value="Leg Press"></option>
+    <option value="Leg Extension"></option>
+    <option value="Bulgarian Split Squat"></option>
+    <option value="Walking Lunges"></option>
+    <option value="Romanian Deadlift"></option>
+    <option value="Lying Leg Curl"></option>
+    <option value="Seated Leg Curl"></option>
+    <option value="Hip Thrust"></option>
+    <option value="Glute Bridge"></option>
+    <option value="Cable Kickback"></option>
+    <option value="Barbell Bicep Curl"></option>
+    <option value="Dumbbell Bicep Curl"></option>
+    <option value="Hammer Curl"></option>
+    <option value="Preacher Curl"></option>
+    <option value="Cable Curl"></option>
+    <option value="Tricep Pushdown"></option>
+    <option value="Overhead Tricep Extension"></option>
+    <option value="Skullcrushers"></option>
+    <option value="Close-Grip Bench Press"></option>
+    <option value="Standing Calf Raise"></option>
+    <option value="Seated Calf Raise"></option>
+    <option value="Plank"></option>
+    <option value="Hanging Leg Raise"></option>
+    <option value="Cable Crunch"></option>
+    <option value="Ab Wheel Rollout"></option>
+  </datalist>
+
+  <!-- ==================== STICKY TOP HEADER ==================== -->
+  <header class="sticky top-0 z-30 bg-[#F8FAFC]/90 dark:bg-[#0F172A]/90 backdrop-blur-md border-b border-[#E2E8F0] dark:border-slate-800">
+    <div class="max-w-xl mx-auto px-4 h-14 flex items-center justify-between">
+      <!-- Brand / Logo -->
+      <button type="button" onclick="handleHeaderLogoClick()" class="flex items-center gap-2.5 text-left focus:outline-none group">
+        <span class="w-7 h-7 rounded-lg bg-[#10B981] flex items-center justify-center text-white shadow-xs">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M6.5 6.5h11" />
+            <path d="M6.5 17.5h11" />
+            <rect x="3" y="4" width="3.5" height="5" rx="1" />
+            <rect x="17.5" y="4" width="3.5" height="5" rx="1" />
+            <rect x="3" y="15" width="3.5" height="5" rx="1" />
+            <rect x="17.5" y="15" width="3.5" height="5" rx="1" />
+            <path d="M12 6.5v11" />
+          </svg>
+        </span>
+        <span class="font-bold text-[15px] tracking-tight text-[#0F172A] dark:text-white">Workout</span>
+      </button>
+
+      <!-- Global Controls: KG/LBS Unit Toggle & Light/Dark Theme Toggle -->
+      <div class="flex items-center gap-2">
+        <div class="inline-flex items-center bg-white dark:bg-[#1E293B] p-0.5 rounded-lg border border-[#E2E8F0] dark:border-slate-700" role="group" aria-label="Weight Unit">
+          <button type="button" id="unit-kg-btn" onclick="setGlobalUnit('kg')"
+            class="px-2.5 py-1 rounded-md text-xs font-semibold transition-all bg-[#0F172A] text-white dark:bg-[#10B981] dark:text-slate-950">
+            KG
+          </button>
+          <button type="button" id="unit-lbs-btn" onclick="setGlobalUnit('lbs')"
+            class="px-2.5 py-1 rounded-md text-xs font-semibold transition-all text-[#64748B] dark:text-slate-400 hover:text-[#0F172A] dark:hover:text-white">
+            LBS
+          </button>
+        </div>
+
+        <button type="button" onclick="toggleTheme()" aria-label="Toggle Light/Dark Mode"
+          class="w-8 h-8 rounded-lg bg-white dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-slate-700 flex items-center justify-center text-[#64748B] dark:text-slate-400 hover:text-[#0F172A] dark:hover:text-white transition-colors">
+          <svg id="theme-moon-icon" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+          </svg>
+          <svg id="theme-sun-icon" class="w-4 h-4 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="4" />
+            <path d="M12 2v2" /><path d="M12 20v2" /><path d="m4.93 4.93 1.41 1.41" /><path d="m17.66 17.66 1.41 1.41" /><path d="M2 12h2" /><path d="M20 12h2" /><path d="m6.34 17.66-1.41 1.41" /><path d="m19.07 4.93-1.41 1.41" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== MAIN CONTENT WRAPPER ==================== -->
+  <main class="flex-1 max-w-xl w-full mx-auto px-4 pt-4 pb-12 flex flex-col">
+
+    <!-- 3-TAB NAVIGATION BAR (Hidden during Active Workout Player & Completion Screen) -->
+    <nav id="main-tabs-nav" class="grid grid-cols-3 p-1 rounded-xl bg-slate-200/75 dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-slate-800 mb-5" aria-label="Main Navigation">
+      <button type="button" id="tab-btn-workouts" onclick="switchTab('workouts')"
+        class="py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all bg-white dark:bg-slate-800 text-[#0F172A] dark:text-white shadow-xs">
+        Workouts
+      </button>
+      <button type="button" id="tab-btn-metrics" onclick="switchTab('metrics')"
+        class="py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all text-[#64748B] dark:text-slate-400 hover:text-[#0F172A] dark:hover:text-white">
+        Metrics
+      </button>
+      <button type="button" id="tab-btn-history" onclick="switchTab('history')"
+        class="py-2 rounded-lg text-xs sm:text-sm font-semibold transition-all text-[#64748B] dark:text-slate-400 hover:text-[#0F172A] dark:hover:text-white flex items-center justify-center gap-1.5">
+        <span>History</span>
+        <span id="history-tab-count" class="hidden text-[10px] px-1.5 py-0.2 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 font-bold tabular-nums">0</span>
+      </button>
+    </nav>
+
+    <!-- ==================================================================
+         TAB 1: WORKOUTS (Selection, Builder & Quick Summary)
+         ================================================================== -->
+    <section id="view-workouts" class="animate-view space-y-5">
+      <!-- Top Compact Summary Strip -->
+      <div class="grid grid-cols-3 gap-2.5 sm:gap-3">
+        <div class="bg-white dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-slate-800 rounded-2xl p-3.5 sm:p-4">
+          <div class="text-[11px] font-medium text-[#64748B] dark:text-slate-400">Workouts</div>
+          <div id="summary-total-workouts" class="text-xl sm:text-2xl font-bold text-[#0F172A] dark:text-white mt-1 tabular-nums">0</div>
+        </div>
+        <div class="bg-white dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-slate-800 rounded-2xl p-3.5 sm:p-4">
+          <div class="text-[11px] font-medium text-[#64748B] dark:text-slate-400">This Week</div>
+          <div id="summary-this-week" class="text-xl sm:text-2xl font-bold text-[#0F172A] dark:text-white mt-1 tabular-nums">0</div>
+        </div>
+        <div class="bg-white dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-slate-800 rounded-2xl p-3.5 sm:p-4">
+          <div class="text-[11px] font-medium text-[#64748B] dark:text-slate-400">Total Volume</div>
+          <div id="summary-total-volume" class="text-xl sm:text-2xl font-bold text-[#0F172A] dark:text-white mt-1 tabular-nums truncate">0 kg</div>
+        </div>
+      </div>
+
+      <!-- Your Workouts Section -->
+      <div class="space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-base font-bold tracking-tight text-[#0F172A] dark:text-white">Your Workouts</h2>
+          <button type="button" id="header-create-workout-btn" onclick="openWorkoutBuilder()"
+            class="hidden inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#10B981] hover:bg-emerald-600 active:scale-[0.98] text-white text-xs font-semibold shadow-xs transition-all">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            Create Workout
+          </button>
+        </div>
+
+        <div id="workouts-list-container" class="space-y-3">
+          <!-- Populated dynamically (starts completely empty) -->
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================================================================
+         TAB 2: METRICS ("OVER-THE-TOP", DATA-DENSE ANALYTICS DASHBOARD)
+         ================================================================== -->
+    <section id="view-metrics" class="hidden animate-view space-y-5">
+
+      <!-- Empty Data Notice Banner (Visible only when 0 sessions logged yet) -->
+      <div id="metrics-empty-banner" class="hidden bg-white dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-slate-800 rounded-2xl p-3.5 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <span class="w-8 h-8 rounded-xl bg-emerald-500/10 text-[#10B981] flex items-center justify-center shrink-0">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+          </span>
+          <div class="min-w-0">
+            <div class="text-xs font-semibold text-[#0F172A] dark:text-white">Analytics Ready — No Sessions Logged Yet</div>
+            <div class="text-[11px] text-[#64748B] dark:text-slate-400 truncate">Complete a workout in Tab 1 to populate all 12 KPIs, charts &amp; leaderboards.</div>
+          </div>
+        </div>
+        <button type="button" onclick="switchTab('workouts')"
+          class="px-3 py-1.5 rounded-xl bg-[#10B981] hover:bg-emerald-600 text-white text-[11px] font-semibold shrink-0 transition-colors">
+          Go to Workouts
+        </button>
+      </div>
+
+      <!-- 1. INTERACTIVE TIMEFRAME FILTER BAR -->
+      <div class="bg-white dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-slate-800 rounded-2xl p-2.5 flex flex-wrap items-center justify-between gap-2">
+        <div class="inline-flex items-center gap-1" role="group" aria-label="Timeframe Filter">
+          <button type="button" data-tf="7D" onclick="setMetricsTimeframe('7D')" class="tf-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all">7D</button>
+          <button type="button" data-tf="30D" onclick="setMetricsTimeframe('30D')" class="tf-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all">30D</button>
+          <button type="button" data-tf="90D" onclick="setMetricsTimeframe('90D')" class="tf-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all">90D</button>
+          <button type="button" data-tf="1Y" onclick="setMetricsTimeframe('1Y')" class="tf-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all">1Y</button>
+          <button type="button" data-tf="ALL" onclick="setMetricsTimeframe('ALL')" class="tf-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all">ALL</button>
+        </div>
+        <div class="flex items-center gap-2 text-[11px] font-medium text-[#64748B] dark:text-slate-400 px-1 tabular-nums">
+          <span id="metrics-filter-scope-label">All-Time · 0 sessions</span>
+          <span class="px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-bold" id="metrics-unit-badge">KG</span>
+        </div>
+      </div>
+
+      <!-- 2. 12-CARD HERO KPI BENTO GRID -->
+      <div class="space-y-2">
+        <div class="flex items-center justify-between px-0.5">
+          <h2 class="text-xs font-bold uppercase tracking-wider text-[#64748B] dark:text-slate-400">Performance Overview (12 KPIs)</h2>
+          <span class="text-[11px] text-[#64748B] dark:text-slate-400 tabular-nums" id="kpi-period-tag">Period: ALL</span>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+          <!-- KPI 1: Total Volume Lifted -->
+          <div class="bg-white dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-slate-800 rounded-2xl p-3">
+            <div class="text-[11px] font-medium text-[#64748B] dark:text-slate-400">Total Volume Lifted</div>
+            <div id="kpi-total-volume" class="text-lg font-bold text-[#0F172A] dark:text-white mt-1 tabular-nums truncate">0 kg</div>
+            <div id="kpi-total-volume-sub" class="text-[10px] text-emerald-600 dark:text-emerald-400 mt-0.5 tabular-nums">0.00 metric tons</div>
+          </div>
+
+          <!-- KPI 2: Total Workouts Completed -->
+          <div class="bg-white dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-slate-800 rounded-2xl p-3">
+            <div class="text-[11px] font-medium text-[#64748B] dark:text-slate-400">Workouts Completed</div>
+            <div id="kpi-total-workouts" class="text-lg font-bold text-[#0F172A] dark:text-white mt-1 tabular-nums">0</div>
+            <div id="kpi-total-workouts-sub" class="text-[10px] text-[#64748B] dark:text-slate-400 mt-0.5 tabular-nums">0.0 / wk avg</div>
+          </div>
+
+          <!-- KPI 3: Total Working Sets -->
+          <div class="bg-white dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-slate-800 rounded-2xl p-3">
+            <div class="text-[11px] font-medium text-[#64748B] dark:text-slate-400">Total Working Sets</div>
+            <div id="kpi-total-sets" class="text-lg font-bold text-[#0F172A] dark:text-white mt-1 tabular-nums">0</div>
+            <div id="kpi-total-sets-sub" class="text-[10px] text-[#64748B] dark:text-slate-400 mt-0.5 tabular-nums">0 unique exercises</div>
+          </div>
+
+          <!-- KPI 4: Total Reps Performed -->
+          <div class="bg-white dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-slate-800 rounded-2xl p-3">
+            <div class="text-[11px] font-medium text-[#64748B] dark:text-slate-400">Total Reps Performed</div>
+            <div id="kpi-total-reps" class="text-lg font-bold text-[#0F172A] dark:text-white mt-1 tabular-nums">0</div>
+            <div id="kpi-total-reps-sub" class="text-[10px] text-[#64748B] dark:text-slate-400 mt-0.5 tabular-nums">0.0 reps / set</div>
+          </div>
+
+          <!-- KPI 5: Weekly Streak (Current & Best) -->
+          <div class="bg-white dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-slate-800 rounded-2xl p-3">
+            <div class="text-[11px] font-medium text-[#64748B] dark:text-slate-400">Weekly Streak</div>
+            <div id="kpi-weekly-streak" class="text-lg font-bold text-[#0F172A] dark:text-white mt-1 tabular-nums">0 wks</div>
+            <div id="kpi-weekly-streak-sub" class="text-[10px] text-emerald-600 dark:text-emerald-400 mt-0.5 tabular-nums">Best: 0 wks</div>
+          </div>
+
+          <!-- KPI 6: Average Volume per Workout -->
+          <div class="bg-white dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-slate-800 rounded-2xl p-3">
+            <div class="text-[11px] font-medium text-[#64748B] dark:text-slate-400">Avg Vol / Workout</div>
+            <div id="kpi-avg-vol-workout" class="text-lg font-bold text-[#0F172A] dark:text-white mt-1 tabular-nums truncate">0 kg</div>
+            <div id="kpi-avg-vol-workout-sub" class="text-[10px] text-[#64748B] dark:text-slate-400 mt-0.5 tabular-nums">Peak: 0 kg</div>
+          </div>
+
+          <!-- KPI 7: Average Volume per Set (Set Density) -->
+          <div class="bg-white dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-slate-800 rounded-2xl p-3">
+            <div class="text-[11px] font-medium text-[#64748B] dark:text-slate-400">Set Density (Vol/Set)</div>
+            <div id="kpi-avg-vol-set" class="text-lg font-bold text-[#0F172A] dark:text-white mt-1 tabular-nums truncate">0 kg</div>
+            <div id="kpi-avg-vol-set-sub" class="text-[10px] text-[#64748B] dark:text-slate-400 mt-0.5 tabular-nums">Tonnage per set</div>
+          </div>
+
+          <!-- KPI 8: Average Weight per Rep -->
+          <div class="bg-white dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-slate-800 rounded-2xl p-3">
+            <div class="text-[11px] font-medium text-[#64748B] dark:text-slate-400">Avg Weight / Rep</div>
+            <div id="kpi-avg-wt-rep" class="text-lg font-bold text-[#0F172A] dark:text-white mt-1 tabular-nums truncate">0 kg</div>
+            <div id="kpi-avg-wt-rep-sub" class="text-[10px] text-[#64748B] dark:text-slate-400 mt-0.5 tabular-nums">Intensity index</div>
+          </div>
+
+          <!-- KPI 9: Avg Sets & Exercises per Workout -->
+          <div class="bg-white dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-slate-800 rounded-2xl p-3">
+            <div class="text-[11px] font-medium text-[#64748B] dark:text-slate-400">Avg Sets / Workout</div>
+            <div id="kpi-avg-sets-workout" class="text-lg font-bold text-[#0F172A] dark:text-white mt-1 tabular-nums">0.0</div>
+            <div id="kpi-avg-ex-workout-sub" class="text-[10px] text-[#64748B] dark:text-slate-400 mt-0.5 tabular-nums">0.0 exercises / session</div>
+          </div>
+
+          <!-- KPI 10: Avg Workout Duration & Total Time Trained -->
+          <div class="bg-white dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-slate-800 rounded-2xl p-3">
+            <div class="text-[11px] font-medium text-[#64748B] dark:text-slate-400">Avg Duration</div>
+            <div id="kpi-avg-duration" class="text-lg font-bold text-[#0F172A] dark:text-white mt-1 tabular-nums">0 min</div>
+            <div id="kpi-total-hours-sub" class="text-[10px] text-[#64748B] dark:text-slate-400 mt-0.5 tabular-nums">0.0 hrs total trained</div>
+          </div>
+
+          <!-- KPI 11: Heaviest Single Lift (All-Time Max Weight) -->
+          <div class="bg-white dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-slate-800 rounded-2xl p-3">
+            <div class="text-[11px] font-medium text-[#64748B] dark:text-slate-400">Heaviest Single Lift</div>
+            <div id="kpi-max-lift" class="text-lg font-bold text-[#10B981] mt-1 tabular-nums truncate">0 kg</div>
+            <div id="kpi-max-lift-ex" class="text-[10px] text-[#64748B] dark:text-slate-400 mt-0.5 truncate">—</div>
+          </div>
+
+          <!-- KPI 12: Highest Estimated 1RM (Epley Formula) -->
+          <div class="bg-white dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-slate-800 rounded-2xl p-3">
+            <div class="text-[11px] font-medium text-[#64748B] dark:text-slate-400">Highest Est. 1RM</div>
+            <div id="kpi-max-1rm" class="text-lg font-bold text-[#10B981] mt-1 tabular-nums truncate">0 kg</div>
+            <div id="kpi-max-1rm-ex" class="text-[10px] text-[#64748B] dark:text-slate-400 mt-0.5 truncate">—</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3. WEEKLY VOLUME PER MUSCLE GROUP (MULTI-VIEW WITH SECONDARY MUSCLES) -->
+      <div class="bg-white dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-slate-800 rounded-3xl p-4 sm:p-5 space-y-5">
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-bold text-[#0F172A] dark:text-white">Weekly Volume by Muscle Group</h3>
+            <p class="text-[11px] text-[#64748B] dark:text-slate-400 mt-0.5">Primary muscles (100%) + secondary muscles (50% fractional load)</p>
+          </div>
+          <span class="text-[10px] font-semibold uppercase tracking-wider px-2 py-1 rounded-lg bg-[#F8FAFC] dark:bg-slate-800 border border-[#E2E8F0] dark:border-slate-700 text-[#64748B] dark:text-slate-300 shrink-0">
+            8 Weeks
+          </span>
+        </div>
+
+        <!-- Chart.js Stacked Bar Chart -->
+        <div class="relative w-full" style="height: 220px;">
+          <canvas id="chart-muscle-weekly"></canvas>
+        </div>
+
+        <!-- Weekly Muscle Group Breakdown Table -->
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold text-[#0F172A] dark:text-slate-200">Current Week Effective Muscle Dose</span>
+            <span class="text-[11px] text-[#64748B] dark:text-slate-400 tabular-nums" id="muscle-this-week-total-label">Effective: 0 kg</span>
+          </div>
+          <div class="overflow-x-auto thin-scrollbar border border-[#E2E8F0] dark:border-slate-800 rounded-2xl">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead>
+                <tr class="bg-[#F8FAFC] dark:bg-slate-900/70 border-b border-[#E2E8F0] dark:border-slate-800 text-[10px] font-semibold uppercase tracking-wider text-[#64748B] dark:text-slate-400">
+                  <th class="py-2.5 px-3">Muscle</th>
+                  <th class="py-2.5 px-2 text-right">Eff. Sets</th>
+                  <th class="py-2.5 px-2 text-right">Reps</th>
+                  <th class="py-2.5 px-2 text-right">This Wk</th>
+                  <th class="py-2.5 px-2 text-right">Share</th>
+                  <th class="py-2.5 px-3 text-right">WoW &Delta;%</th>
+                </tr>
+              </thead>
+              <tbody id="muscle-breakdown-tbody" class="divide-y divide-[#E2E8F0]/70 dark:divide-slate-800/80 tabular-nums">
+                <!-- Populated dynamically -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Muscle Symmetry & Push/Pull/Legs Balance Radar/Polar Chart -->
+        <div class="pt-2 border-t border-[#E2E8F0] dark:border-slate-800 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h4 class="text-xs font-bold text-[#0F172A] dark:text-white">Muscular Balance &amp; Symmetry</h4>
+              <p class="text-[11px] text-[#64748B] dark:text-slate-400">Includes primary &amp; secondary muscle engagement</p>
+            </div>
+            <div class="inline-flex bg-[#F8FAFC] dark:bg-slate-900 p-0.5 rounded-lg border border-[#E2E8F0] dark:border-slate-800">
+              <button type="button" id="balance-mode-radar" onclick="setBalanceChartMode('radar')"
+                class="px-2.5 py-1 rounded-md text-[11px] font-semibold bg-white dark:bg-slate-800 text-[#0F172A] dark:text-white shadow-2xs">
+                11-Muscle Radar
+              </button>
+              <button type="button" id="balance-mode-polar" onclick="setBalanceChartMode('polarArea')"
+                class="px-2.5 py-1 rounded-md text-[11px] font-semibold text-[#64748B] dark:text-slate-400">
+                Push / Pull / Legs
+              </button>
+            </div>
+          </div>
+
+          <!-- Push / Pull / Legs Ratio Strip -->
+          <div class="grid grid-cols-3 gap-2 text-center">
+            <div class="bg-[#F8FAFC] dark:bg-slate-900/70 border border-[#E2E8F0] dark:border-slate-800 rounded-xl p-2">
+              <div class="text-[10px] font-semibold text-[#64748B] dark:text-slate-400">PUSH</div>
+              <div id="ppl-push-pct" class="text-sm font-bold text-[#0F172A] dark:text-white tabular-nums mt-0.5">0%</div>
+              <div id="ppl-push-vol" class="text-[10px] text-[#64748B] dark:text-slate-400 tabular-nums truncate">0 kg</div>
+            </div>
+            <div class="bg-[#F8FAFC] dark:bg-slate-900/70 border border-[#E2E8F0] dark:border-slate-800 rounded-xl p-2">
+              <div class="text-[10px] font-semibold text-[#64748B] dark:text-slate-400">PULL</div>
+              <div id="ppl-pull-pct" class="text-sm font-bold text-[#0F172A] dark:text-white tabular-nums mt-0.5">0%</div>
+              <div id="ppl-pull-vol" class="text-[10px] text-[#64748B] dark:text-slate-400 tabular-nums truncate">0 kg</div>
+            </div>
+            <div class="bg-[#F8FAFC] dark:bg-slate-900/70 border border-[#E2E8F0] dark:border-slate-800 rounded-xl p-2">
+              <div class="text-[10px] font-semibold text-[#64748B] dark:text-slate-400">LEGS &amp; CORE</div>
+              <div id="ppl-legs-pct" class="text-sm font-bold text-[#0F172A] dark:text-white tabular-nums mt-0.5">0%</div>
+              <div id="ppl-legs-vol" class="text-[10px] text-[#64748B] dark:text-slate-400 tabular-nums truncate">0 kg</div>
+            </div>
+          </div>
+
+          <div class="relative w-full" style="height: 220px;">
+            <canvas id="chart-muscle-balance"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- 4. TOTAL WEIGHT VOLUME PER WORKOUT DAY -->
+      <div class="bg-white dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-slate-800 rounded-3xl p-4 sm:p-5 space-y-5">
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-bold text-[#0F172A] dark:text-white">Total Weight Volume per Workout Day</h3>
+            <p class="text-[11px] text-[#64748B] dark:text-slate-400 mt-0.5">Daily session tonnage bars with 3-session rolling average trendline</p>
+          </div>
+          <span class="text-[10px] font-semibold px-2 py-1 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 shrink-0">
+            3-Sess MA
+          </span>
+        </div>
+
+        <!-- Chart.js Combo Bar + Line Chart -->
+        <div class="relative w-full" style="height: 220px;">
+          <canvas id="chart-daily-volume"></canvas>
+        </div>
+
+        <!-- Day-of-Week Performance Strip (Mon - Sun) -->
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold text-[#0F172A] dark:text-slate-200">Day-of-Week Output</span>
+            <span id="peak-dow-label" class="text-[11px] font-medium text-emerald-600 dark:text-emerald-400">Peak Day: —</span>
+          </div>
+          <div id="dow-performance-strip" class="grid grid-cols-7 gap-1.5">
+            <!-- Populated dynamically -->
+          </div>
+        </div>
+
+        <!-- Workout Day Volume Ledger Table -->
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold text-[#0F172A] dark:text-slate-200">Workout Day Volume Ledger</span>
+            <span id="ledger-row-count" class="text-[11px] text-[#64748B] dark:text-slate-400 tabular-nums">0 days</span>
+          </div>
+          <div class="max-h-60 overflow-auto thin-scrollbar border border-[#E2E8F0] dark:border-slate-800 rounded-2xl">
+            <table class="w-full text-left border-collapse text-xs">
+              <thead class="sticky top-0 z-10 bg-[#F8FAFC] dark:bg-slate-900 border-b border-[#E2E8F0] dark:border-slate-800 text-[10px] font-semibold uppercase tracking-wider text-[#64748B] dark:text-slate-400">
+                <tr>
+                  <th class="py-2.5 px-3">Date</th>
+                  <th class="py-2.5 px-2">Workout</th>
+                  <th class="py-2.5 px-2 text-right">Sets</th>
+                  <th class="py-2.5 px-2 text-right">Reps</th>
+                  <th class="py-2.5 px-2 text-right">Volume</th>
+                  <th class="py-2.5 px-2 text-right">Wt/Rep</th>
+                  <th class="py-2.5 px-3 text-right">Dur</th>
+                </tr>
+              </thead>
+              <tbody id="daily-ledger-tbody" class="divide-y divide-[#E2E8F0]/70 dark:divide-slate-800/80 tabular-nums">
+                <!-- Populated dynamically -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- 5. VOLUME & WEIGHT PROGRESSION OVER TIME -->
+      <div class="bg-white dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-slate-800 rounded-3xl p-4 sm:p-5 space-y-5">
+        <div class="space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-sm font-bold text-[#0F172A] dark:text-white">Exercise Weight &amp; Volume Progression</h3>
+              <p class="text-[11px] text-[#64748B] dark:text-slate-400">Max load, Estimated 1RM &amp; session tonnage per exercise</p>
+            </div>
+            <select id="progression-exercise-select" onchange="onProgressionExerciseChange(this.value)"
+              aria-label="Select Exercise for Progression Chart"
+              class="bg-[#F8FAFC] dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-700 focus:border-[#10B981] rounded-xl px-3 py-1.5 text-xs font-semibold text-[#0F172A] dark:text-white outline-none max-w-[200px]">
+              <option value="">No exercises logged yet</option>
+            </select>
+          </div>
+
+          <!-- Summary Delta Badges -->
+          <div class="grid grid-cols-3 gap-2">
+            <div class="bg-[#F8FAFC] dark:bg-slate-900/70 border border-[#E2E8F0] dark:border-slate-800 rounded-xl p-2.5">
+              <div class="text-[10px] font-medium text-[#64748B] dark:text-slate-400">Start &rarr; Latest</div>
+              <div id="prog-start-latest" class="text-xs font-bold text-[#0F172A] dark:text-white mt-0.5 tabular-nums truncate">—</div>
+            </div>
+            <div class="bg-[#F8FAFC] dark:bg-slate-900/70 border border-[#E2E8F0] dark:border-slate-800 rounded-xl p-2.5">
+              <div class="text-[10px] font-medium text-[#64748B] dark:text-slate-400">Strength Gain</div>
+              <div id="prog-gain-pct" class="text-xs font-bold text-emerald-600 dark:text-emerald-400 mt-0.5 tabular-nums">0%</div>
+            </div>
+            <div class="bg-[#F8FAFC] dark:bg-slate-900/70 border border-[#E2E8F0] dark:border-slate-800 rounded-xl p-2.5">
+              <div class="text-[10px] font-medium text-[#64748B] dark:text-slate-400">Peak Est. 1RM</div>
+              <div id="prog-peak-1rm" class="text-xs font-bold text-[#0F172A] dark:text-white mt-0.5 tabular-nums">0 kg</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Exercise Multi-Series Line Chart -->
+        <div class="relative w-full" style="height: 220px;">
+          <canvas id="chart-exercise-progression"></canvas>
+        </div>
+
+        <!-- Cumulative Lifetime Tonnage Area Chart -->
+        <div class="pt-3 border-t border-[#E2E8F0] dark:border-slate-800 space-y-3">
+          <div class="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <h4 class="text-xs font-bold text-[#0F172A] dark:text-white">Cumulative Lifetime Tonnage</h4>
+              <p class="text-[11px] text-[#64748B] dark:text-slate-400">Running total weight moved across every session</p>
+            </div>
+            <span id="tonnage-equivalence-badge" class="text-[11px] font-semibold px-2.5 py-1 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 tabular-nums">
+              0.0 compact cars lifted
+            </span>
+          </div>
+
+          <div class="relative w-full" style="height: 220px;">
+            <canvas id="chart-cumulative-tonnage"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- 6. CONSISTENCY, TRAINING ZONES & PERSONAL RECORDS -->
+      <!-- 6A. 84-Day (12-Week) Activity & Intensity Heatmap -->
+      <div class="bg-white dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-slate-800 rounded-3xl p-4 sm:p-5 space-y-4">
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-bold text-[#0F172A] dark:text-white">84-Day Volume Intensity Heatmap</h3>
+            <p class="text-[11px] text-[#64748B] dark:text-slate-400 mt-0.5">Last 12 weeks (Mon–Sun) · Tap any square to inspect</p>
+          </div>
+          <div class="flex items-center gap-1 text-[10px] text-[#64748B] dark:text-slate-400 shrink-0">
+            <span>Less</span>
+            <span class="w-2.5 h-2.5 rounded-xs bg-slate-200 dark:bg-slate-800"></span>
+            <span class="w-2.5 h-2.5 rounded-xs bg-emerald-200 dark:bg-emerald-900"></span>
+            <span class="w-2.5 h-2.5 rounded-xs bg-emerald-400 dark:bg-emerald-700"></span>
+            <span class="w-2.5 h-2.5 rounded-xs bg-emerald-500"></span>
+            <span class="w-2.5 h-2.5 rounded-xs bg-emerald-600 dark:bg-emerald-400"></span>
+            <span>More</span>
+          </div>
+        </div>
+
+        <!-- Heatmap Grid -->
+        <div class="overflow-x-auto thin-scrollbar pb-1">
+          <div class="inline-flex items-start gap-2 min-w-full justify-between">
+            <div class="grid grid-rows-7 gap-1.5 text-[10px] font-medium text-[#64748B] dark:text-slate-400 pr-1 pt-0.5">
+              <span class="h-3.5 leading-3.5">M</span>
+              <span class="h-3.5 leading-3.5">T</span>
+              <span class="h-3.5 leading-3.5">W</span>
+              <span class="h-3.5 leading-3.5">T</span>
+              <span class="h-3.5 leading-3.5">F</span>
+              <span class="h-3.5 leading-3.5">S</span>
+              <span class="h-3.5 leading-3.5">S</span>
+            </div>
+            <div id="heatmap-grid-columns" class="grid grid-cols-12 gap-1.5 flex-1">
+              <!-- Populated dynamically (12 columns x 7 rows = 84 days) -->
+            </div>
+          </div>
+        </div>
+
+        <!-- Interactive Selected Square Readout + Summary Stats -->
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#E2E8F0] dark:border-slate-800 text-[11px]">
+          <span id="heatmap-hover-readout" class="font-medium text-[#0F172A] dark:text-slate-200 tabular-nums">Tap a square for daily volume</span>
+          <div class="flex items-center gap-3 text-[#64748B] dark:text-slate-400 tabular-nums">
+            <span>Active: <strong id="heatmap-active-days" class="text-[#0F172A] dark:text-white">0d</strong></span>
+            <span>Rest: <strong id="heatmap-rest-days" class="text-[#0F172A] dark:text-white">84d</strong></span>
+            <span>Freq: <strong id="heatmap-freq-wk" class="text-emerald-600 dark:text-emerald-400">0.0/wk</strong></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 6B. Rep Range & Training Zone Breakdown -->
+      <div class="bg-white dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-slate-800 rounded-3xl p-4 sm:p-5 space-y-4">
+        <div>
+          <h3 class="text-sm font-bold text-[#0F172A] dark:text-white">Rep Range &amp; Training Zones</h3>
+          <p class="text-[11px] text-[#64748B] dark:text-slate-400 mt-0.5">Distribution of working sets across Strength, Hypertrophy &amp; Endurance zones</p>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
+          <div class="relative w-full" style="height: 220px;">
+            <canvas id="chart-training-zones"></canvas>
+          </div>
+
+          <div class="space-y-2.5 tabular-nums">
+            <!-- Strength (1-5 reps) -->
+            <div class="bg-[#F8FAFC] dark:bg-slate-900/70 border border-[#E2E8F0] dark:border-slate-800 rounded-2xl p-3">
+              <div class="flex items-center justify-between">
+                <span class="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0F172A] dark:text-white">
+                  <span class="w-2.5 h-2.5 rounded-full bg-blue-500"></span>
+                  Strength (1–5 reps)
+                </span>
+                <span id="zone-strength-pct" class="text-xs font-bold text-blue-600 dark:text-blue-400">0%</span>
+              </div>
+              <div id="zone-strength-meta" class="text-[11px] text-[#64748B] dark:text-slate-400 mt-1">0 sets &middot; 0 kg</div>
+            </div>
+
+            <!-- Hypertrophy (6-12 reps) -->
+            <div class="bg-[#F8FAFC] dark:bg-slate-900/70 border border-[#E2E8F0] dark:border-slate-800 rounded-2xl p-3">
+              <div class="flex items-center justify-between">
+                <span class="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0F172A] dark:text-white">
+                  <span class="w-2.5 h-2.5 rounded-full bg-[#10B981]"></span>
+                  Hypertrophy (6–12 reps)
+                </span>
+                <span id="zone-hypertrophy-pct" class="text-xs font-bold text-emerald-600 dark:text-emerald-400">0%</span>
+              </div>
+              <div id="zone-hypertrophy-meta" class="text-[11px] text-[#64748B] dark:text-slate-400 mt-1">0 sets &middot; 0 kg</div>
+            </div>
+
+            <!-- Endurance (13+ reps) -->
+            <div class="bg-[#F8FAFC] dark:bg-slate-900/70 border border-[#E2E8F0] dark:border-slate-800 rounded-2xl p-3">
+              <div class="flex items-center justify-between">
+                <span class="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0F172A] dark:text-white">
+                  <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
+                  Endurance (13+ reps)
+                </span>
+                <span id="zone-endurance-pct" class="text-xs font-bold text-amber-600 dark:text-amber-400">0%</span>
+              </div>
+              <div id="zone-endurance-meta" class="text-[11px] text-[#64748B] dark:text-slate-400 mt-1">0 sets &middot; 0 kg</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 6C. All-Time Personal Records (PR) & 1RM Leaderboard Table -->
+      <div class="bg-white dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-slate-800 rounded-3xl p-4 sm:p-5 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-bold text-[#0F172A] dark:text-white">All-Time Personal Records &amp; 1RM Leaderboard</h3>
+            <p class="text-[11px] text-[#64748B] dark:text-slate-400">Lifetime peaks per exercise (Epley 1RM formula)</p>
+          </div>
+          <select id="pr-sort-select" onchange="renderPRLeaderboard()" aria-label="Sort PR Leaderboard"
+            class="bg-[#F8FAFC] dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-700 rounded-xl px-2.5 py-1.5 text-[11px] font-semibold text-[#0F172A] dark:text-white outline-none">
+            <option value="est1rm">Sort: Est. 1RM</option>
+            <option value="maxWeight">Sort: Max Weight</option>
+            <option value="lifetimeVol">Sort: Lifetime Vol</option>
+          </select>
+        </div>
+
+        <div class="overflow-x-auto thin-scrollbar border border-[#E2E8F0] dark:border-slate-800 rounded-2xl">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="bg-[#F8FAFC] dark:bg-slate-900/70 border-b border-[#E2E8F0] dark:border-slate-800 text-[10px] font-semibold uppercase tracking-wider text-[#64748B] dark:text-slate-400">
+                <th class="py-2.5 px-3">Exercise</th>
+                <th class="py-2.5 px-2 text-right">Max Wt</th>
+                <th class="py-2.5 px-2 text-right">Est. 1RM</th>
+                <th class="py-2.5 px-2 text-right">Best Set</th>
+                <th class="py-2.5 px-2 text-right">Best Sess</th>
+                <th class="py-2.5 px-2 text-right">Sets</th>
+                <th class="py-2.5 px-3 text-right">Lifetime Vol</th>
+              </tr>
+            </thead>
+            <tbody id="pr-leaderboard-tbody" class="divide-y divide-[#E2E8F0]/70 dark:divide-slate-800/80 tabular-nums">
+              <!-- Populated dynamically -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================================================================
+         TAB 3: HISTORY (Chronological Completed Workouts Log)
+         ================================================================== -->
+    <section id="view-history" class="hidden animate-view space-y-4">
+      <div class="flex items-center justify-between">
+        <h2 class="text-base font-bold tracking-tight text-[#0F172A] dark:text-white">Workout History</h2>
+        <span id="history-count-subtitle" class="text-xs text-[#64748B] dark:text-slate-400 tabular-nums"></span>
+      </div>
+
+      <div id="history-list-container" class="space-y-3">
+        <!-- Populated dynamically -->
+      </div>
+    </section>
+
+    <!-- ==================================================================
+         VIEW 4: FOCUSED SINGLE-EXERCISE WORKOUT PLAYER
+         ================================================================== -->
+    <section id="view-player" class="hidden animate-view flex-1 flex flex-col">
+      <!-- Top Player Header: Exit, Title, Elapsed Timer, Exercise Counter -->
+      <div class="space-y-3 mb-4">
+        <div class="flex items-center justify-between gap-2">
+          <button type="button" onclick="promptExitWorkout()"
+            class="inline-flex items-center gap-1 py-1.5 px-2.5 -ml-2 rounded-xl text-xs font-semibold text-[#64748B] dark:text-slate-400 hover:text-[#0F172A] dark:hover:text-white hover:bg-slate-200/60 dark:hover:bg-slate-800 transition-colors">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            Exit
+          </button>
+
+          <div class="text-center min-w-0">
+            <div id="player-workout-title" class="text-sm font-bold text-[#0F172A] dark:text-white truncate">Workout</div>
+            <div class="text-[11px] font-medium text-[#64748B] dark:text-slate-400 tabular-nums" id="player-elapsed-timer">00:00</div>
+          </div>
+
+          <div id="player-step-badge" class="text-xs font-bold text-[#0F172A] dark:text-white tabular-nums bg-white dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-slate-700 px-2.5 py-1 rounded-lg shrink-0">
+            1 / 1
+          </div>
+        </div>
+
+        <!-- Thin Top Progress Bar -->
+        <div class="w-full h-1.5 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
+          <div id="player-progress-bar" class="h-full bg-[#10B981] rounded-full transition-all duration-300" style="width: 100%"></div>
+        </div>
+      </div>
+
+      <!-- Main Single-Exercise Focus Card -->
+      <div class="bg-white dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-slate-800 rounded-3xl p-5 sm:p-6 shadow-xs space-y-4">
+        <!-- Exercise Name, Muscle Badges & Substitute Action -->
+        <div class="text-center space-y-2">
+          <div class="flex flex-wrap items-center justify-center gap-1.5">
+            <span id="player-exercise-idx-label" class="text-[11px] font-semibold uppercase tracking-wider text-[#64748B] dark:text-slate-400">
+              Exercise 1 of 1
+            </span>
+            <span class="text-slate-300 dark:text-slate-700">&bull;</span>
+            <span id="player-muscle-badge" class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+              Chest
+            </span>
+            <span id="player-secondary-muscles-wrap" class="hidden inline-flex flex-wrap items-center justify-center gap-1">
+              <!-- Secondary muscle pills injected here -->
+            </span>
+          </div>
+
+          <div class="flex items-center justify-center gap-2">
+            <h1 id="player-exercise-name" class="text-2xl sm:text-[26px] font-bold tracking-tight text-[#0F172A] dark:text-white">
+              Exercise Name
+            </h1>
+          </div>
+
+          <!-- Substituted Indicator + Swap Exercise Button -->
+          <div class="flex flex-wrap items-center justify-center gap-2 pt-0.5">
+            <span id="player-substituted-badge" class="hidden inline-flex items-center gap-1 text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400">
+              Swapped from <strong id="player-substituted-from-name"></strong>
+            </span>
+            <button type="button" onclick="openSubstituteModal()"
+              class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#F8FAFC] dark:bg-slate-800/90 border border-[#E2E8F0] dark:border-slate-700 hover:border-[#10B981] text-[11px] font-semibold text-[#64748B] dark:text-slate-300 hover:text-[#10B981] transition-colors">
+              <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M16 3l4 4-4 4"/><path d="M20 7H4"/><path d="M8 21l-4-4 4-4"/><path d="M4 17h16"/>
+              </svg>
+              Swap Exercise
+            </button>
+          </div>
+        </div>
+
+        <!-- PROGRESSIVE OVERLOAD SUGGESTION BANNER -->
+        <div id="player-progression-card" class="rounded-2xl border p-3.5 space-y-2 transition-colors bg-emerald-500/8 border-emerald-500/25">
+          <div class="flex items-start justify-between gap-2.5">
+            <div class="flex items-start gap-2.5 min-w-0">
+              <span id="player-prog-icon" class="w-7 h-7 rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0 mt-0.5">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>
+              </span>
+              <div class="min-w-0">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span id="player-prog-title" class="text-xs font-bold text-[#0F172A] dark:text-white">Progression Target</span>
+                  <span id="player-prog-last-badge" class="hidden text-[10px] font-medium px-2 py-0.5 rounded-full bg-white/80 dark:bg-slate-800 text-[#64748B] dark:text-slate-300 tabular-nums"></span>
+                </div>
+                <p id="player-prog-message" class="text-[11px] leading-relaxed text-[#64748B] dark:text-slate-300 mt-0.5"></p>
+              </div>
+            </div>
+
+            <button type="button" id="player-prog-apply-btn" onclick="applyProgressionSuggestion()"
+              class="hidden px-3 py-1.5 rounded-xl bg-[#10B981] hover:bg-emerald-600 active:scale-95 text-white text-[11px] font-bold shadow-2xs shrink-0 transition-all tabular-nums">
+              Apply
+            </button>
+          </div>
+        </div>
+
+        <!-- Thumb-Friendly Direct On-Page Steppers: Sets, Reps & Weight -->
+        <div class="space-y-3">
+          <div class="grid grid-cols-2 gap-3">
+            <!-- Sets Stepper -->
+            <div class="bg-[#F8FAFC] dark:bg-[#0F172A]/70 border border-[#E2E8F0] dark:border-slate-800 rounded-2xl p-3 text-center">
+              <span class="block text-[10px] font-bold uppercase tracking-wider text-[#64748B] dark:text-slate-400 mb-2">Sets</span>
+              <div class="flex items-center justify-between gap-1">
+                <button type="button" onclick="adjustPlayerSets(-1)" aria-label="Decrease sets"
+                  class="w-11 h-11 rounded-xl bg-white dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-slate-700 hover:border-slate-300 active:scale-95 flex items-center justify-center text-lg font-bold text-[#0F172A] dark:text-white transition-all">
+                  &minus;
+                </button>
+                <span id="player-sets-value" class="text-xl font-bold text-[#0F172A] dark:text-white tabular-nums">3</span>
+                <button type="button" onclick="adjustPlayerSets(1)" aria-label="Increase sets"
+                  class="w-11 h-11 rounded-xl bg-white dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-slate-700 hover:border-slate-300 active:scale-95 flex items-center justify-center text-lg font-bold text-[#0F172A] dark:text-white transition-all">
+                  +
+                </button>
+              </div>
+            </div>
+
+            <!-- Reps Stepper -->
+            <div class="bg-[#F8FAFC] dark:bg-[#0F172A]/70 border border-[#E2E8F0] dark:border-slate-800 rounded-2xl p-3 text-center">
+              <span class="block text-[10px] font-bold uppercase tracking-wider text-[#64748B] dark:text-slate-400 mb-2">Reps</span>
+              <div class="flex items-center justify-between gap-1">
+                <button type="button" onclick="adjustPlayerReps(-1)" aria-label="Decrease reps"
+                  class="w-11 h-11 rounded-xl bg-white dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-slate-700 hover:border-slate-300 active:scale-95 flex items-center justify-center text-lg font-bold text-[#0F172A] dark:text-white transition-all">
+                  &minus;
+                </button>
+                <span id="player-reps-value" class="text-xl font-bold text-[#0F172A] dark:text-white tabular-nums">10</span>
+                <button type="button" onclick="adjustPlayerReps(1)" aria-label="Increase reps"
+                  class="w-11 h-11 rounded-xl bg-white dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-slate-700 hover:border-slate-300 active:scale-95 flex items-center justify-center text-lg font-bold text-[#0F172A] dark:text-white transition-all">
+                  +
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Weight Stepper (-2.5/+2.5 kg or -5/+5 lbs) -->
+          <div class="bg-[#F8FAFC] dark:bg-[#0F172A]/70 border border-[#E2E8F0] dark:border-slate-800 rounded-2xl p-3">
+            <div class="flex items-center justify-between mb-2 px-1">
+              <span class="text-[10px] font-bold uppercase tracking-wider text-[#64748B] dark:text-slate-400">Working Weight</span>
+              <span id="player-weight-unit" class="text-[10px] font-bold uppercase text-[#64748B] dark:text-slate-400">KG</span>
+            </div>
+            <div class="flex items-center justify-between gap-2">
+              <button type="button" id="player-weight-dec-btn" onclick="adjustPlayerWeight(-1)"
+                class="px-3.5 h-11 rounded-xl bg-white dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-slate-700 hover:border-slate-300 active:scale-95 text-xs font-bold text-[#0F172A] dark:text-white tabular-nums transition-all shrink-0">
+                &minus;2.5
+              </button>
+              <input type="number" id="player-weight-input" step="0.5" min="0" placeholder="0"
+                oninput="setPlayerWeightDirect(this.value)"
+                aria-label="Working weight"
+                class="w-full h-11 bg-white dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-slate-700 focus:border-[#10B981] rounded-xl text-center text-lg font-bold text-[#0F172A] dark:text-white tabular-nums outline-none transition-colors" />
+              <button type="button" id="player-weight-inc-btn" onclick="adjustPlayerWeight(1)"
+                class="px-3.5 h-11 rounded-xl bg-white dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-slate-700 hover:border-slate-300 active:scale-95 text-xs font-bold text-[#0F172A] dark:text-white tabular-nums transition-all shrink-0">
+                +2.5
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Individual Interactive Set Rows -->
+        <div class="space-y-2">
+          <div class="flex items-center justify-between px-1">
+            <span class="text-xs font-semibold text-[#64748B] dark:text-slate-400">Sets Log</span>
+            <span id="player-sets-done-label" class="text-xs font-medium text-[#64748B] dark:text-slate-400 tabular-nums">0 of 3 done</span>
+          </div>
+          <div id="player-set-rows" class="space-y-2">
+            <!-- Dynamically rendered Set 1, Set 2, etc. -->
+          </div>
+        </div>
+
+        <!-- Compact Optional Rest Timer Pill (60s / 90s) -->
+        <div class="pt-1 flex justify-center">
+          <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#F8FAFC] dark:bg-[#0F172A] border border-[#E2E8F0] dark:border-slate-800 text-xs">
+            <span id="rest-dot" class="w-2 h-2 rounded-full bg-slate-300 dark:bg-slate-600"></span>
+            <span class="text-[#64748B] dark:text-slate-400 font-medium">Rest</span>
+            <span id="rest-countdown-text" class="font-bold text-[#0F172A] dark:text-white tabular-nums w-11 text-center">01:30</span>
+            <div class="inline-flex items-center gap-1 border-l border-[#E2E8F0] dark:border-slate-800 pl-2">
+              <button type="button" id="rest-preset-60" onclick="selectRestPreset(60)"
+                class="px-2 py-0.5 rounded-full text-[11px] font-semibold text-[#64748B] dark:text-slate-400 hover:text-[#0F172A] dark:hover:text-white transition-colors">
+                60s
+              </button>
+              <button type="button" id="rest-preset-90" onclick="selectRestPreset(90)"
+                class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 transition-colors">
+                90s
+              </button>
+              <button type="button" id="rest-toggle-btn" onclick="toggleRestTimer()"
+                class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[#0F172A] dark:bg-slate-800 text-white hover:opacity-90 transition-opacity">
+                Start
+              </button>
+              <button type="button" onclick="resetRestTimer()" aria-label="Reset rest timer" title="Reset timer"
+                class="p-1 text-[#64748B] dark:text-slate-400 hover:text-[#0F172A] dark:hover:text-white">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex-1 min-h-5"></div>
+
+      <!-- Bottom Arrow Navigation Bar -->
+      <div class="sticky bottom-0 z-20 pt-3 pb-safe bg-gradient-to-t from-[#F8FAFC] via-[#F8FAFC] to-transparent dark:from-[#0F172A] dark:via-[#0F172A]">
+        <div class="bg-white dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-slate-800 rounded-2xl p-2 flex items-center justify-between gap-3 shadow-xs">
+          <!-- Large Left Arrow Button -->
+          <button type="button" id="player-prev-btn" onclick="navigatePlayerExercise(-1)" aria-label="Previous exercise"
+            class="w-12 h-12 rounded-xl border border-[#E2E8F0] dark:border-slate-700 flex items-center justify-center text-[#0F172A] dark:text-white hover:bg-[#F8FAFC] dark:hover:bg-slate-800 disabled:opacity-30 disabled:pointer-events-none transition-all">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+          </button>
+
+          <!-- Center Step Dots -->
+          <div id="player-dots-container" class="flex items-center justify-center gap-1.5 flex-wrap px-1">
+            <!-- Populated dynamically -->
+          </div>
+
+          <!-- Large Right Arrow Button (or Finish Workout ✓ on final exercise) -->
+          <button type="button" id="player-next-btn" onclick="handlePlayerNextOrFinish()"
+            class="w-12 h-12 rounded-xl bg-[#0F172A] dark:bg-slate-800 text-white font-semibold text-sm flex items-center justify-center gap-1.5 active:scale-[0.98] transition-all shrink-0">
+            <!-- Updated dynamically -->
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================================================================
+         VIEW 5: WORKOUT COMPLETION SUMMARY SCREEN
+         ================================================================== -->
+    <section id="view-complete" class="hidden animate-view flex-1 flex flex-col justify-center py-4">
+      <div class="bg-white dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-slate-800 rounded-3xl p-6 sm:p-8 text-center space-y-6 shadow-xs">
+        <div class="w-14 h-14 rounded-full bg-emerald-500/15 text-[#10B981] flex items-center justify-center mx-auto">
+          <svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+        </div>
+
+        <div class="space-y-1">
+          <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-[#0F172A] dark:text-white">Workout Complete</h1>
+          <p id="complete-subtitle" class="text-xs sm:text-sm text-[#64748B] dark:text-slate-400">Saved to history &amp; metrics</p>
+        </div>
+
+        <div class="grid grid-cols-4 gap-2 bg-[#F8FAFC] dark:bg-[#0F172A]/70 border border-[#E2E8F0] dark:border-slate-800 rounded-2xl p-3 tabular-nums">
+          <div>
+            <div class="text-[10px] font-medium text-[#64748B] dark:text-slate-400">Exercises</div>
+            <div id="complete-exercises" class="text-base font-bold text-[#0F172A] dark:text-white mt-0.5">0</div>
+          </div>
+          <div>
+            <div class="text-[10px] font-medium text-[#64748B] dark:text-slate-400">Sets</div>
+            <div id="complete-sets" class="text-base font-bold text-[#0F172A] dark:text-white mt-0.5">0</div>
+          </div>
+          <div>
+            <div class="text-[10px] font-medium text-[#64748B] dark:text-slate-400">Duration</div>
+            <div id="complete-duration" class="text-base font-bold text-[#0F172A] dark:text-white mt-0.5">0m</div>
+          </div>
+          <div>
+            <div class="text-[10px] font-medium text-[#64748B] dark:text-slate-400">Volume</div>
+            <div id="complete-volume" class="text-base font-bold text-[#10B981] mt-0.5 truncate">0 kg</div>
+          </div>
+        </div>
+
+        <!-- Optional Template Sync if sets/reps/weights/exercises were adjusted -->
+        <div id="complete-sync-template-box" class="hidden text-left bg-[#F8FAFC] dark:bg-[#0F172A]/70 border border-[#E2E8F0] dark:border-slate-800 rounded-2xl p-3.5">
+          <label class="flex items-start gap-3 cursor-pointer">
+            <input type="checkbox" id="complete-sync-checkbox" checked class="mt-0.5 w-4 h-4 rounded accent-[#10B981]" />
+            <div class="text-xs">
+              <div class="font-semibold text-[#0F172A] dark:text-white">Update workout template with changes</div>
+              <div class="text-[#64748B] dark:text-slate-400 mt-0.5">Save your adjusted exercises, sets, reps, or weights for future sessions.</div>
+            </div>
+          </label>
+        </div>
+
+        <button type="button" onclick="finishCompletionScreen()"
+          class="w-full py-3.5 rounded-2xl bg-[#10B981] hover:bg-emerald-600 active:scale-[0.99] text-white font-semibold text-sm shadow-xs transition-all">
+          Done
+        </button>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ==================== CREATE / EDIT WORKOUT BUILDER MODAL ==================== -->
+  <div id="builder-modal" class="hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/45 backdrop-blur-xs sm:p-4">
+    <div class="bg-white dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-slate-800 rounded-t-3xl sm:rounded-3xl max-w-xl w-full max-h-[92vh] flex flex-col shadow-xl animate-view">
+      <!-- Modal Header -->
+      <div class="px-5 py-4 border-b border-[#E2E8F0] dark:border-slate-800 flex items-center justify-between shrink-0">
+        <h2 id="builder-modal-title" class="text-base font-bold text-[#0F172A] dark:text-white">Create Workout</h2>
+        <button type="button" onclick="closeWorkoutBuilder()" aria-label="Close modal"
+          class="w-8 h-8 rounded-full bg-[#F8FAFC] dark:bg-slate-800 flex items-center justify-center text-[#64748B] dark:text-slate-400 hover:text-[#0F172A] dark:hover:text-white transition-colors">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+
+      <!-- Builder Scrollable Content -->
+      <div class="p-5 overflow-y-auto space-y-5 flex-1">
+        <div>
+          <label for="builder-workout-name" class="block text-xs font-semibold text-[#64748B] dark:text-slate-400 mb-1.5">Workout Name</label>
+          <input type="text" id="builder-workout-name" placeholder="e.g., Push Day, Full Body A"
+            class="w-full bg-[#F8FAFC] dark:bg-[#0F172A] border border-[#E2E8F0] dark:border-slate-800 focus:border-[#10B981] rounded-xl px-3.5 py-2.5 text-sm font-medium text-[#0F172A] dark:text-white placeholder-[#94A3B8] outline-none transition-colors" />
+        </div>
+
+        <div class="space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold text-[#64748B] dark:text-slate-400">Exercises</span>
+            <span id="builder-exercise-count" class="text-xs text-[#64748B] dark:text-slate-400 tabular-nums">1 exercise</span>
+          </div>
+
+          <div id="builder-exercises-list" class="space-y-3">
+            <!-- Dynamically rendered builder exercise cards -->
+          </div>
+
+          <button type="button" onclick="addBuilderExercise()"
+            class="w-full py-2.5 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 hover:border-[#10B981] dark:hover:border-[#10B981] text-xs font-semibold text-[#64748B] dark:text-slate-300 hover:text-[#10B981] transition-colors flex items-center justify-center gap-1.5">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            Add Exercise
+          </button>
+        </div>
+      </div>
+
+      <!-- Modal Footer -->
+      <div class="px-5 py-4 border-t border-[#E2E8F0] dark:border-slate-800 flex items-center justify-end gap-2.5 shrink-0 pb-safe">
+        <button type="button" onclick="closeWorkoutBuilder()"
+          class="px-4 py-2.5 rounded-xl text-xs font-semibold text-[#64748B] dark:text-slate-400 hover:text-[#0F172A] dark:hover:text-white transition-colors">
+          Cancel
+        </button>
+        <button type="button" onclick="saveWorkoutTemplate()"
+          class="px-5 py-2.5 rounded-xl bg-[#10B981] hover:bg-emerald-600 active:scale-[0.98] text-white text-xs font-semibold shadow-xs transition-all">
+          Save Workout
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== SUBSTITUTE EXERCISE MODAL ==================== -->
+  <div id="substitute-modal" class="hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/45 backdrop-blur-xs sm:p-4">
+    <div class="bg-white dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-slate-800 rounded-t-3xl sm:rounded-3xl max-w-xl w-full max-h-[90vh] flex flex-col shadow-xl animate-view">
+      <!-- Header -->
+      <div class="px-5 py-4 border-b border-[#E2E8F0] dark:border-slate-800 flex items-center justify-between shrink-0">
+        <div>
+          <h2 class="text-base font-bold text-[#0F172A] dark:text-white">Swap Exercise</h2>
+          <p id="sub-modal-subtitle" class="text-[11px] text-[#64748B] dark:text-slate-400 mt-0.5">Machine busy? Pick an alternative for the same muscle group</p>
+        </div>
+        <button type="button" onclick="closeSubstituteModal()" aria-label="Close swap modal"
+          class="w-8 h-8 rounded-full bg-[#F8FAFC] dark:bg-slate-800 flex items-center justify-center text-[#64748B] dark:text-slate-400 hover:text-[#0F172A] dark:hover:text-white transition-colors">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+
+      <!-- Body -->
+      <div class="p-5 overflow-y-auto space-y-4 flex-1">
+        <!-- Quick Same-Muscle Alternatives -->
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <span id="sub-suggestions-heading" class="text-xs font-semibold text-[#64748B] dark:text-slate-400">Same-Muscle Alternatives</span>
+            <span class="text-[10px] text-[#64748B] dark:text-slate-400">Tap to select</span>
+          </div>
+          <div id="sub-alternatives-list" class="flex flex-wrap gap-1.5">
+            <!-- Populated dynamically -->
+          </div>
+        </div>
+
+        <!-- Custom Substitute Input -->
+        <div class="space-y-3 pt-2 border-t border-[#E2E8F0] dark:border-slate-800">
+          <div>
+            <label for="sub-custom-name" class="block text-xs font-semibold text-[#64748B] dark:text-slate-400 mb-1.5">Substitute Exercise Name</label>
+            <input type="text" id="sub-custom-name" list="exercise-suggestions" placeholder="Type or select an exercise..."
+              oninput="onSubNameInput(this.value)"
+              class="w-full bg-[#F8FAFC] dark:bg-[#0F172A] border border-[#E2E8F0] dark:border-slate-800 focus:border-[#10B981] rounded-xl px-3.5 py-2.5 text-sm font-medium text-[#0F172A] dark:text-white placeholder-[#94A3B8] outline-none transition-colors" />
+          </div>
+
+          <div class="flex items-center justify-between gap-2">
+            <label for="sub-primary-muscle" class="text-xs font-semibold text-[#64748B] dark:text-slate-400">Primary Muscle</label>
+            <select id="sub-primary-muscle" onchange="onSubPrimaryChange(this.value)"
+              class="bg-[#F8FAFC] dark:bg-[#0F172A] border border-[#E2E8F0] dark:border-slate-700 focus:border-[#10B981] rounded-xl px-3 py-1.5 text-xs font-semibold text-[#0F172A] dark:text-white outline-none">
+              <!-- Populated dynamically -->
+            </select>
+          </div>
+
+          <div class="space-y-1.5">
+            <span class="block text-xs font-semibold text-[#64748B] dark:text-slate-400">Secondary Muscles (Optional)</span>
+            <div id="sub-secondary-pills" class="flex flex-wrap gap-1.5">
+              <!-- Populated dynamically -->
+            </div>
+          </div>
+
+          <!-- Permanent vs Temporary Option -->
+          <div class="bg-[#F8FAFC] dark:bg-[#0F172A]/75 border border-[#E2E8F0] dark:border-slate-800 rounded-2xl p-3">
+            <label class="flex items-start gap-2.5 cursor-pointer">
+              <input type="checkbox" id="sub-update-template-cb" class="mt-0.5 w-4 h-4 rounded accent-[#10B981]" />
+              <div class="text-xs">
+                <div class="font-semibold text-[#0F172A] dark:text-white">Also update workout template permanently</div>
+                <div class="text-[#64748B] dark:text-slate-400 mt-0.5">Leave unchecked to swap for today's session only.</div>
+              </div>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <!-- Footer -->
+      <div class="px-5 py-4 border-t border-[#E2E8F0] dark:border-slate-800 flex items-center justify-end gap-2.5 shrink-0 pb-safe">
+        <button type="button" onclick="closeSubstituteModal()"
+          class="px-4 py-2.5 rounded-xl text-xs font-semibold text-[#64748B] dark:text-slate-400 hover:text-[#0F172A] dark:hover:text-white transition-colors">
+          Cancel
+        </button>
+        <button type="button" onclick="confirmSubstituteExercise()"
+          class="px-5 py-2.5 rounded-xl bg-[#10B981] hover:bg-emerald-600 active:scale-[0.98] text-white text-xs font-semibold shadow-xs transition-all">
+          Confirm Swap
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== CONFIRMATION DIALOG ==================== -->
+  <div id="confirm-dialog" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/45 backdrop-blur-xs">
+    <div class="bg-white dark:bg-[#1E293B] border border-[#E2E8F0] dark:border-slate-800 rounded-2xl max-w-xs w-full p-5 shadow-xl animate-view space-y-4">
+      <div class="space-y-1.5">
+        <h3 id="confirm-title" class="text-base font-bold text-[#0F172A] dark:text-white">Confirm</h3>
+        <p id="confirm-message" class="text-xs leading-relaxed text-[#64748B] dark:text-slate-400">Are you sure?</p>
+      </div>
+      <div class="flex items-center justify-end gap-2 pt-1">
+        <button type="button" onclick="closeConfirmDialog()"
+          class="px-3.5 py-2 rounded-xl text-xs font-semibold text-[#64748B] dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+          Cancel
+        </button>
+        <button type="button" id="confirm-yes-btn"
+          class="px-4 py-2 rounded-xl bg-rose-500 hover:bg-rose-600 text-white text-xs font-semibold transition-colors">
+          Confirm
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== SUBTLE TOAST FEEDBACK ==================== -->
+  <div id="toast-pill" class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-[#0F172A] dark:bg-slate-800 text-white text-xs font-medium shadow-lg pointer-events-none">
+    Saved
+  </div>
+
+  <!-- ==================== APPLICATION LOGIC ==================== -->
+  <script>
+    /* ==========================================================================
+       1. CONSTANTS, MUSCLE GROUP CONFIGURATION & STRICT EMPTY INITIAL STATE
+       ========================================================================== */
+    const STORAGE_KEYS = {
+      WORKOUTS: 'wt_templates_v2',
+      HISTORY: 'wt_history_v2',
+      PREFS: 'wt_prefs_v2'
+    };
+
+    const KG_TO_LBS = 2.20462;
+
+    const MUSCLE_GROUPS = [
+      'Chest',
+      'Back',
+      'Shoulders',
+      'Quads',
+      'Hamstrings',
+      'Glutes',
+      'Biceps',
+      'Triceps',
+      'Core',
+      'Calves',
+      'Full Body'
+    ];
+
+    const MUSCLE_COLORS = {
+      'Chest': '#10B981',
+      'Back': '#3B82F6',
+      'Shoulders': '#8B5CF6',
+      'Quads': '#F59E0B',
+      'Hamstrings': '#EF4444',
+      'Glutes': '#EC4899',
+      'Biceps': '#06B6D4',
+      'Triceps': '#6366F1',
+      'Core': '#14B8A6',
+      'Calves': '#84CC16',
+      'Full Body': '#64748B'
+    };
+
+    const EXERCISE_ALTERNATIVES_DB = {
+      'Chest': ['Bench Press', 'Incline Dumbbell Press', 'Machine Chest Press', 'Chest Fly', 'Cable Crossover', 'Dips', 'Push-Ups'],
+      'Back': ['Barbell Row', 'Dumbbell Row', 'Lat Pulldown', 'Seated Cable Row', 'Pull-Ups', 'T-Bar Row', 'Deadlift'],
+      'Shoulders': ['Overhead Press', 'Dumbbell Shoulder Press', 'Machine Shoulder Press', 'Lateral Raises', 'Cable Lateral Raise', 'Rear Delt Fly', 'Face Pulls'],
+      'Quads': ['Back Squat', 'Leg Press', 'Hack Squat', 'Goblet Squat', 'Bulgarian Split Squat', 'Leg Extension', 'Walking Lunges'],
+      'Hamstrings': ['Romanian Deadlift', 'Lying Leg Curl', 'Seated Leg Curl', 'Deadlift', 'Good Mornings'],
+      'Glutes': ['Hip Thrust', 'Glute Bridge', 'Bulgarian Split Squat', 'Romanian Deadlift', 'Cable Kickback'],
+      'Biceps': ['Barbell Bicep Curl', 'Dumbbell Bicep Curl', 'Hammer Curl', 'Preacher Curl', 'Cable Curl'],
+      'Triceps': ['Tricep Pushdown', 'Overhead Tricep Extension', 'Skullcrushers', 'Close-Grip Bench Press', 'Dips'],
+      'Core': ['Plank', 'Hanging Leg Raise', 'Cable Crunch', 'Ab Wheel Rollout'],
+      'Calves': ['Standing Calf Raise', 'Seated Calf Raise', 'Leg Press Calf Raise'],
+      'Full Body': ['Deadlift', 'Clean and Press', 'Kettlebell Swing', 'Thrusters', 'Burpees']
+    };
+
+    const PUSH_MUSCLES = new Set(['Chest', 'Shoulders', 'Triceps']);
+    const PULL_MUSCLES = new Set(['Back', 'Biceps']);
+
+    // STRICTLY EMPTY INITIAL STATE — ZERO PRE-MADE WORKOUTS OR SAMPLE HISTORY
+    const state = {
+      unit: 'kg',              // 'kg' | 'lbs'
+      theme: 'light',          // 'light' | 'dark'
+      activeTab: 'workouts',   // 'workouts' | 'metrics' | 'history'
+      metricsTimeframe: 'ALL', // '7D' | '30D' | '90D' | '1Y' | 'ALL'
+      balanceChartMode: 'radar', // 'radar' | 'polarArea'
+      selectedProgressionExercise: '',
+      workouts: [],
+      history: [],
+      expandedHistoryIds: new Set(),
+
+      builder: {
+        editingId: null,
+        name: '',
+        exercises: []
+      },
+
+      player: {
+        workoutId: null,
+        workoutTitle: '',
+        startTimeMs: 0,
+        elapsedSeconds: 0,
+        elapsedIntervalId: null,
+        currentIndex: 0,
+        exercises: [],
+        hasTemplateChanges: false,
+        activeSuggestion: null
+      },
+
+      substitute: {
+        primaryMuscle: 'Chest',
+        secondaryMuscles: [],
+        manualSecondary: false
+      },
+
+      restTimer: {
+        preset: 90,
+        remaining: 90,
+        running: false,
+        intervalId: null
+      },
+
+      completion: {
+        workoutId: null,
+        hasTemplateChanges: false,
+        adjustedExercises: []
+      }
+    };
+
+    const chartInstances = {
+      muscleWeekly: null,
+      muscleBalance: null,
+      dailyVolume: null,
+      exerciseProgression: null,
+      cumulativeTonnage: null,
+      trainingZones: null
+    };
+
+    let confirmCallback = null;
+    let toastTimer = null;
+
+    /* ==========================================================================
+       2. PERSISTENCE, UNIT CONVERSION & DATE HELPERS
+       ========================================================================== */
+
+    function loadState() {
+      try {
+        const rawPrefs = localStorage.getItem(STORAGE_KEYS.PREFS);
+        if (rawPrefs) {
+          const prefs = JSON.parse(rawPrefs);
+          if (prefs.unit === 'kg' || prefs.unit === 'lbs') state.unit = prefs.unit;
+          if (prefs.theme === 'light' || prefs.theme === 'dark') state.theme = prefs.theme;
+          if (['7D', '30D', '90D', '1Y', 'ALL'].includes(prefs.timeframe)) state.metricsTimeframe = prefs.timeframe;
+        }
+
+        const rawWorkouts = localStorage.getItem(STORAGE_KEYS.WORKOUTS);
+        state.workouts = rawWorkouts ? JSON.parse(rawWorkouts) : [];
+
+        const rawHistory = localStorage.getItem(STORAGE_KEYS.HISTORY);
+        state.history = rawHistory ? JSON.parse(rawHistory) : [];
+      } catch (err) {
+        console.error('Failed to load localStorage:', err);
+        state.workouts = [];
+        state.history = [];
+      }
+    }
+
+    function saveWorkouts() {
+      try {
+        localStorage.setItem(STORAGE_KEYS.WORKOUTS, JSON.stringify(state.workouts));
+      } catch (err) {
+        console.error('Failed to save workouts:', err);
+      }
+    }
+
+    function saveHistory() {
+      try {
+        localStorage.setItem(STORAGE_KEYS.HISTORY, JSON.stringify(state.history));
+      } catch (err) {
+        console.error('Failed to save history:', err);
+      }
+    }
+
+    function savePrefs() {
+      try {
+        localStorage.setItem(STORAGE_KEYS.PREFS, JSON.stringify({
+          unit: state.unit,
+          theme: state.theme,
+          timeframe: state.metricsTimeframe
+        }));
+      } catch (err) {
+        console.error('Failed to save preferences:', err);
+      }
+    }
+
+    function toLocalISO(dateObj) {
+      const offsetMs = dateObj.getTimezoneOffset() * 60000;
+      return new Date(dateObj.getTime() - offsetMs).toISOString().split('T')[0];
+    }
+
+    function getTodayISO() {
+      return toLocalISO(new Date());
+    }
+
+    function getDaysAgoISO(daysAgo) {
+      const d = new Date();
+      d.setDate(d.getDate() - daysAgo);
+      return toLocalISO(d);
+    }
+
+    function parseLocalDate(isoStr) {
+      const [y, m, d] = isoStr.split('-').map(Number);
+      return new Date(y, m - 1, d);
+    }
+
+    function getMondayISO(isoStr) {
+      const d = parseLocalDate(isoStr);
+      const day = d.getDay();
+      const diff = day === 0 ? -6 : 1 - day;
+      d.setDate(d.getDate() + diff);
+      return toLocalISO(d);
+    }
+
+    function formatShortDate(isoStr) {
+      if (!isoStr) return '';
+      const d = parseLocalDate(isoStr);
+      return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    }
+
+    function formatRelativeDate(isoStr) {
+      if (!isoStr) return '';
+      const today = getTodayISO();
+      const yesterday = getDaysAgoISO(1);
+      if (isoStr === today) return 'Today';
+      if (isoStr === yesterday) return 'Yesterday';
+      const d = parseLocalDate(isoStr);
+      return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+    }
+
+    function convertWeight(val, fromUnit, toUnit) {
+      const num = parseFloat(val);
+      if (isNaN(num) || num === 0) return 0;
+      if (fromUnit === toUnit) return Math.round(num * 10) / 10;
+      const converted = fromUnit === 'kg' ? num * KG_TO_LBS : num / KG_TO_LBS;
+      return Math.round(converted * 10) / 10;
+    }
+
+    function formatVolume(val) {
+      const rounded = Math.round(val || 0);
+      if (rounded >= 1000000) return `${(rounded / 1000000).toFixed(2)}M ${state.unit}`;
+      if (rounded >= 10000) return `${(rounded / 1000).toFixed(1)}k ${state.unit}`;
+      return `${rounded.toLocaleString()} ${state.unit}`;
+    }
+
+    function formatCompactNumber(val) {
+      const num = Math.round(val || 0);
+      if (num >= 1000000) return `${(num / 1000000).toFixed(1)}M`;
+      if (num >= 1000) return `${(num / 1000).toFixed(1)}k`;
+      return `${num}`;
+    }
+
+    function escapeHtml(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast-pill');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add('hidden'), 2400);
+    }
+
+    /* ==========================================================================
+       3. PRIMARY & SECONDARY MUSCLE GROUP KEYWORD DETECTION
+       ========================================================================== */
+
+    function detectMuscleGroup(exerciseName) {
+      const n = (exerciseName || '').toLowerCase().trim();
+      if (!n) return 'Chest';
+
+      if (n.includes('calf') || n.includes('calves')) return 'Calves';
+      if (n.includes('tricep') || n.includes('skullcrusher') || n.includes('pushdown') || n.includes('dip')) return 'Triceps';
+      if (n.includes('bicep') || n.includes('hammer curl') || n.includes('preacher') || (n.includes('curl') && !n.includes('leg'))) return 'Biceps';
+      if (n.includes('romanian') || n.includes('rdl') || n.includes('hamstring') || n.includes('leg curl')) return 'Hamstrings';
+      if (n.includes('glute') || n.includes('hip thrust') || n.includes('bridge') || n.includes('kickback')) return 'Glutes';
+      if (n.includes('squat') || n.includes('lunge') || n.includes('leg press') || n.includes('leg ext') || n.includes('quad')) return 'Quads';
+      if (n.includes('bench') || n.includes('chest') || n.includes('pec') || n.includes('fly') || n.includes('push-up') || n.includes('pushup') || n.includes('crossover')) return 'Chest';
+      if (n.includes('deadlift') || n.includes('row') || n.includes('pull-up') || n.includes('pullup') || n.includes('pulldown') || n.includes('lat')) return 'Back';
+      if (n.includes('shoulder') || n.includes('overhead') || n.includes('ohp') || n.includes('lateral') || n.includes('raise') || n.includes('delt') || n.includes('face pull') || n.includes('military press')) return 'Shoulders';
+      if (n.includes('plank') || n.includes('crunch') || n.includes('
